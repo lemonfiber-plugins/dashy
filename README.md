@@ -8,7 +8,7 @@ Without it: Remember a dozen URLs and ports.
 
 This repository holds Dashy's manifest and the adapter that speaks lemonfiber's
 `dashboard.show` contract beside Dashy: a Rust crate built on the core's adapter kit,
-into the image `ghcr.io/lemonfiber/dashy-adapter`, published from every commit on
+into the image `ghcr.io/lemonfiber-plugins/dashy`, published from every commit on
 `main` and from each tag the release train cuts. The adapter writes the groups,
 entries and widgets the core hands it into `conf.yml`, the page Dashy reads in its
 configuration directory, which it shares.
