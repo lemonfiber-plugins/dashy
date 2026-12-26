@@ -1,7 +1,7 @@
 use lemonfiber_ports::service::{Entry, EntryWidget, Group, PageWidget, Panels};
 use serde_json::{json, Value};
 
-use super::{rendered, Refused, HEADING, LONGEST};
+use super::{configuration, headed, json as laid_out, rendered, Refused, HEADING, LONGEST};
 use crate::dashy::SHIPPED;
 
 fn entry() -> Entry {
@@ -152,6 +152,31 @@ fn dashys_page_reads_the_shipped_page_and_every_written_one_and_neither_as_bare_
 }
 
 #[test]
+fn a_page_names_what_the_proofs_ask_for_nobody_to_see_where_its_hosts_hold_dashy() {
+    let without = panels(vec![entry()], Vec::new());
+    let mut with = without.clone();
+    with.hosts.push("dashy".to_owned());
+    let named = |path: &str| {
+        let address = format!("http://dashy:8080{path}");
+        json!({"title": path, "url": address, "statusCheck": true, "statusCheckUrl": address})
+    };
+
+    assert_eq!(page(&without).pointer("/sections/1"), None);
+    assert_eq!(
+        page(&with).pointer("/sections/1"),
+        Some(&json!({
+            "name": "Asked by lemonfiber's proofs",
+            "displayData": {"showForGroups": ["nobody\0"]},
+            "items": [named("/api"), named("/item-icons")]
+        }))
+    );
+    assert_eq!(
+        page(&with).pointer("/sections/0"),
+        page(&without).pointer("/sections/0")
+    );
+}
+
+#[test]
 fn a_page_with_no_widgets_has_no_search_and_no_machine_section() {
     assert_eq!(
         page(&panels(vec![entry()], Vec::new()))
@@ -179,7 +204,7 @@ fn the_page_the_plugin_ships_is_the_dashboard_checking_itself() {
         widget: None,
     };
     assert_eq!(
-        rendered(&Panels {
+        configuration(&Panels {
             groups: vec![Group {
                 name: "This dashboard".to_owned(),
                 entries: vec![
@@ -206,6 +231,7 @@ fn the_page_the_plugin_ships_is_the_dashboard_checking_itself() {
             widgets: Vec::new(),
             hosts: vec!["dashy".to_owned()],
         })
+        .map(|page| headed(&laid_out(&page)))
         .ok()
         .as_deref(),
         Some(SHIPPED)

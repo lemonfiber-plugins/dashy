@@ -5,7 +5,7 @@ use lemonfiber_adapter_kit::endpoint::Endpoint;
 use lemonfiber_ports::http::{Http, Request, Response, Unreachable};
 use lemonfiber_ports::service::{Entry, Failure, Group, PageWidget, Panels, Showing};
 
-use super::page::{rendered, HEADING, PAGE};
+use super::page::{earlier, HEADING, PAGE};
 use super::{Dashy, HEALTH, SERVICE, SHIPPED, WRITTEN};
 use crate::adapter::SERVING;
 
@@ -135,41 +135,55 @@ async fn a_page_changed_by_hand_is_left_as_it_is_and_named() {
     assert!(matches!(dashy.panels().await, Err(Failure::Refused { .. })));
 }
 
-/// `page` as it is held without its heading.
-fn unheaded(page: &str) -> String {
-    page.strip_prefix(HEADING).unwrap_or_default().to_owned()
+#[tokio::test]
+async fn the_shipped_page_held_without_its_heading_is_written_with_it() {
+    let directory = Directory::new("earlier-shipped");
+    let _ = std::fs::write(
+        directory.0.join(PAGE),
+        SHIPPED.strip_prefix(HEADING).unwrap_or_default(),
+    );
+
+    assert!(dashy(&directory.0).brought_over().await.is_ok());
+
+    assert_eq!(directory.file(PAGE), SHIPPED);
 }
 
 #[tokio::test]
-async fn lemonfibers_own_page_held_without_its_heading_is_written_with_it() {
-    let shipped = Directory::new("headed-shipped");
-    let _ = std::fs::write(shipped.0.join(PAGE), unheaded(SHIPPED));
+async fn a_page_written_in_an_earlier_form_is_written_in_the_present_one() {
+    let directory = Directory::shipped("earlier-applied");
+    let dashy = dashy(&directory.0);
+    let mut shown = panels();
+    shown.hosts = vec!["dashy".to_owned()];
+    assert!(dashy.apply(&shown).await.is_ok());
+    let written = directory.file(PAGE);
+    assert_eq!(dashy.panels().await.ok().as_ref(), Some(&shown));
 
-    assert!(dashy(&shipped.0).headed().await.is_ok());
-    assert_eq!(shipped.file(PAGE), SHIPPED);
+    for form in earlier(&shown).unwrap_or_default() {
+        assert!(!form.is_empty());
+        assert_ne!(form, written);
+        let _ = std::fs::write(directory.0.join(PAGE), form);
+        assert!(matches!(dashy.panels().await, Err(Failure::Refused { .. })));
 
-    let applied = Directory::shipped("headed-applied");
-    let dashy = dashy(&applied.0);
-    let written = rendered(&panels()).unwrap_or_default();
-    assert!(dashy.apply(&panels()).await.is_ok());
-    let _ = std::fs::write(applied.0.join(PAGE), unheaded(&written));
-    assert!(matches!(dashy.panels().await, Err(Failure::Refused { .. })));
+        assert!(dashy.brought_over().await.is_ok());
 
-    assert!(dashy.headed().await.is_ok());
-    assert_eq!(applied.file(PAGE), written);
-    assert_eq!(dashy.panels().await.ok(), Some(panels()));
+        assert_eq!(directory.file(PAGE), written);
+        assert_eq!(dashy.panels().await.ok().as_ref(), Some(&shown));
+    }
+
+    assert!(dashy.brought_over().await.is_ok());
+    assert_eq!(directory.file(PAGE), written);
 }
 
 #[tokio::test]
 async fn any_other_page_is_left_as_it_is_and_an_absent_one_absent() {
-    let directory = Directory::new("headed-others");
+    let directory = Directory::new("earlier-others");
     let dashy = dashy(&directory.0);
-    assert!(dashy.headed().await.is_ok());
+    assert!(dashy.brought_over().await.is_ok());
     assert!(!directory.0.join(PAGE).exists());
 
     for other in [SHIPPED.to_owned(), "{\"sections\": []}\n".to_owned()] {
         let _ = std::fs::write(directory.0.join(PAGE), &other);
-        assert!(dashy.headed().await.is_ok());
+        assert!(dashy.brought_over().await.is_ok());
         assert_eq!(directory.file(PAGE), other);
     }
     assert!(directory.file(WRITTEN).is_empty());

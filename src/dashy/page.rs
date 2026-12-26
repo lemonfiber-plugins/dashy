@@ -19,6 +19,8 @@
 use lemonfiber_ports::service::{Entry, EntryWidget, PageWidget, Panels};
 use serde::Serialize;
 
+use crate::adapter::SERVING;
+
 /// The page Dashy reads, in its configuration directory.
 pub const PAGE: &str = "conf.yml";
 
@@ -30,6 +32,20 @@ const TITLE: &str = "Home";
 
 /// The section the page's own widgets are shown in.
 const PAGE_SECTION: &str = "This machine";
+
+/// The section naming what the plugin's proofs ask, which Dashy's page draws for nobody.
+/// It is written where the panel list's `hosts` hold Dashy, which an applied list's always
+/// do: a list is applied only to a dashboard lemonfiber manages, and that dashboard's own
+/// entry, with the port and health path its manifest gives it, is on the list.
+const ASKED_SECTION: &str = "Asked by lemonfiber's proofs";
+
+/// The group that section is shown to, which nobody is in: no directory of users holds a
+/// name with a null character.
+const NOBODY: &str = "nobody\0";
+
+/// The paths of Dashy's own that the plugin's proofs have its server check, each named in
+/// that section: one that answers, and one that answers with a redirect.
+const ASKED: [&str; 2] = ["/api", "/item-icons"];
 
 /// The search engine Dashy sends to an address it is given.
 const SEARCH_ENGINE: &str = "custom";
@@ -101,12 +117,27 @@ pub enum Refused {
 ///
 /// [`Refused`] naming the first value that is not of its grammar.
 pub fn rendered(panels: &Panels) -> Result<String, Refused> {
+    let mut page = configuration(panels)?;
+    page.sections.extend(asked(&panels.hosts));
+    Ok(headed(&json(&page)))
+}
+
+/// The forms lemonfiber wrote the page for `panels` in before it named what the proofs ask:
+/// without its [`HEADING`], and with it.
+pub(super) fn earlier(panels: &Panels) -> Result<[String; 2], Refused> {
+    let json = json(&configuration(panels)?);
+    Ok([json.clone(), headed(&json)])
+}
+
+/// What `panels` shows, as Dashy reads it.
+fn configuration(panels: &Panels) -> Result<Configuration, Refused> {
     let mut sections = panels
         .groups
         .iter()
         .map(|group| {
             Ok(Section {
                 name: text(&group.name)?,
+                display_data: None,
                 items: group
                     .entries
                     .iter()
@@ -124,6 +155,7 @@ pub fn rendered(panels: &Panels) -> Result<String, Refused> {
     if panels.widgets.contains(&PageWidget::Resources) {
         sections.push(Section {
             name: PAGE_SECTION.to_owned(),
+            display_data: None,
             items: Vec::new(),
             widgets: vec![Widget {
                 kind: SYSTEM.to_owned(),
@@ -147,7 +179,7 @@ pub fn rendered(panels: &Panels) -> Result<String, Refused> {
             })
         })
         .transpose()?;
-    Ok(written(&Configuration {
+    Ok(Configuration {
         page_info: PageInfo {
             title: TITLE.to_owned(),
         },
@@ -157,7 +189,34 @@ pub fn rendered(panels: &Panels) -> Result<String, Refused> {
             web_search,
         },
         sections,
-    }))
+    })
+}
+
+/// The section naming each of [`ASKED`] at Dashy itself, drawn for nobody, where Dashy is
+/// one of `hosts`.
+fn asked(hosts: &[String]) -> Option<Section> {
+    let items: Vec<Item> = ASKED
+        .iter()
+        .filter_map(|path| {
+            let address = String::from(reached(&format!("{SERVING}{path}"), hosts).ok()?);
+            Some(Item {
+                title: (*path).to_owned(),
+                description: None,
+                icon: None,
+                url: address.clone(),
+                status_check: true,
+                status_check_url: Some(address),
+            })
+        })
+        .collect();
+    (!items.is_empty()).then(|| Section {
+        name: ASKED_SECTION.to_owned(),
+        display_data: Some(DisplayData {
+            show_for_groups: vec![NOBODY.to_owned()],
+        }),
+        items,
+        widgets: Vec::new(),
+    })
 }
 
 /// The page as Dashy reads it.
@@ -197,11 +256,21 @@ struct WebSearch {
 
 /// One group of entries, and the widgets beside them.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Section {
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    display_data: Option<DisplayData>,
     items: Vec<Item>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     widgets: Vec<Widget>,
+}
+
+/// Who a section is shown to.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DisplayData {
+    show_for_groups: Vec<String>,
 }
 
 /// One entry as Dashy reads it.
@@ -209,8 +278,10 @@ struct Section {
 #[serde(rename_all = "camelCase")]
 struct Item {
     title: String,
-    description: String,
-    icon: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icon: Option<String>,
     url: String,
     status_check: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -240,8 +311,8 @@ struct StatusPage {
 fn item(entry: &Entry, hosts: &[String]) -> Result<Item, Refused> {
     Ok(Item {
         title: text(&entry.name)?,
-        description: text(&entry.description)?,
-        icon: icon(&entry.icon)?,
+        description: Some(text(&entry.description)?),
+        icon: Some(icon(&entry.icon)?),
         url: address(&entry.link)?,
         status_check: entry.check.is_some(),
         status_check_url: entry
@@ -426,10 +497,14 @@ fn drawn(value: &str) -> String {
         )
 }
 
-/// `value` as the file holds it, below [`HEADING`].
-fn written(value: &impl Serialize) -> String {
-    let json = serde_json::to_string_pretty(value).unwrap_or_default();
-    format!("{HEADING}{json}\n")
+/// `value` as JSON that ends its last line.
+fn json(value: &impl Serialize) -> String {
+    serde_json::to_string_pretty(value).unwrap_or_default() + "\n"
+}
+
+/// `json` below [`HEADING`].
+fn headed(json: &str) -> String {
+    format!("{HEADING}{json}")
 }
 
 /// Whether `held` is `page` without its [`HEADING`], which Dashy's page draws nothing from.
