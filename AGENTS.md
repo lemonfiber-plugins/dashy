@@ -56,7 +56,9 @@ says how the catalogue pins this repository and how lemonfiber carries it.
   plain, which Dashy could plant there, is refused by name or replaced and
   never written through.
 - **Every value is held to its grammar before anything is written**: an address
-  is `http` or `https`, an icon a plain name or such an address, and text carries
+  is `http` or `https`, an icon a plain name or such an address, drawn only where it is
+  the name of a PNG in the folder lemonfiber mounts Dashy's pictures at, so no browser
+  asks another host for one (`ARCH-R993`), and text carries
   no control character, no markup (`<`, `>`, `"`, `'`, `` ` ``, `&`) and none of the
   variables Dashy reads from its environment (`DASHY_`, `VITE_APP_`, `VUE_APP_`).
 - **Every address Dashy's server asks is a service on the stack's network.** What the

@@ -25,6 +25,7 @@ memory_mib  = 250
 reaches     = ""
 asks_for    = "Nothing beyond this machine. Its server asks only the status-check and status-page addresses its page names, each a service on the stack's internal network, to show whether each service is up, follows no redirect and pings nothing."
 config_path = "/app/user-data"
+pictures    = "/app/public/item-icons"
 user_mode   = "uid"
 
 [[service]]
