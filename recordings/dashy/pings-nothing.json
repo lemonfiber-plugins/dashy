@@ -1,5 +1,5 @@
 {
-  "recorded_from": "ghcr.io/lemonfiber/dashy@sha256:e32e25bd0ffb8c90433c9c2aa959d7dff6a2b6a2ab6061d047daaf2711edde03",
+  "recorded_from": "ghcr.io/lemonfiber/dashy@sha256:283833b75a177a30eaa070b37cf3adb18b43fe58d37304c8eb60595b109fca91",
   "note": "A ping of a host, asked of Dashy's own endpoint by a caller presenting nothing, on a fresh instance started from the plugin's own conf.yml. The refusal is the pass: the image pings no host, for anybody who reaches the page.",
   "request": {"method": "GET", "path": "/ping-check?host=example.com"},
   "response": {
