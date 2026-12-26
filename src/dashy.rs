@@ -99,30 +99,34 @@ impl Dashy {
             .transpose()
     }
 
-    /// Write lemonfiber's own page again where it is held without its heading, the one
-    /// Dashy's page draws nothing from. Any other page is left as it is.
+    /// Write lemonfiber's own page again where it is held in a form lemonfiber wrote before,
+    /// which Dashy's page draws nothing from or which names nothing the plugin's proofs ask.
+    /// Any other page is left as it is.
     ///
     /// # Errors
     ///
     /// [`Failure`] where Dashy's configuration directory cannot be read or written.
-    pub async fn headed(&self) -> Result<(), Failure> {
+    pub async fn brought_over(&self) -> Result<(), Failure> {
         let Some(held) = self.read(PAGE).await? else {
             return Ok(());
         };
-        let ours = ours(self.written().await?.as_ref())?;
-        match std::iter::once(SHIPPED.to_owned())
-            .chain(ours)
-            .find(|page| page::unheaded(&held, page))
-        {
-            Some(page) => self.put(PAGE, page).await,
-            None => Ok(()),
+        if page::unheaded(&held, SHIPPED) {
+            return self.put(PAGE, SHIPPED.to_owned()).await;
         }
+        let Some(written) = self.written().await? else {
+            return Ok(());
+        };
+        let earlier = page::earlier(&written).map_err(uncarried)?;
+        if earlier.contains(&held) {
+            return self.put(PAGE, rendered(&written)?).await;
+        }
+        Ok(())
     }
 
     /// Whether the page is someone's own: neither the one last written from `written`,
     /// nor the one the plugin ships, nor absent.
     async fn edited(&self, written: Option<&Panels>) -> Result<bool, Failure> {
-        let ours = ours(written)?;
+        let ours = written.map(rendered).transpose()?;
         Ok(self
             .read(PAGE)
             .await?
@@ -145,7 +149,7 @@ fn asked(serving: &Endpoint) -> Request {
 #[async_trait]
 impl Showing for Dashy {
     async fn apply(&self, panels: &Panels) -> Result<(), Failure> {
-        let rendered = page::rendered(panels).map_err(|why| refused(&said(&why)))?;
+        let rendered = rendered(panels)?;
         let written = self.written().await?;
         if self.edited(written.as_ref()).await? {
             return Err(refused(&format!(
@@ -177,17 +181,14 @@ impl Showing for Dashy {
     }
 }
 
-/// The page written from `written`, or none where nothing was.
-fn ours(written: Option<&Panels>) -> Result<Option<String>, Failure> {
-    written
-        .map(page::rendered)
-        .transpose()
-        .map_err(|why| refused(&said(&why)))
+/// The page Dashy reads for `panels`, or the refusal naming what of them no page carries.
+fn rendered(panels: &Panels) -> Result<String, Failure> {
+    page::rendered(panels).map_err(uncarried)
 }
 
-/// What a refusal of the panel list says.
-fn said(why: &Refused) -> String {
-    match why {
+/// A panel list holding what no page could carry, refused naming it.
+fn uncarried(why: Refused) -> Failure {
+    refused(&match why {
         Refused::Address(value) => format!(
             "{value:?} is not an http or https address, or carries a part its place does not"
         ),
@@ -198,7 +199,7 @@ fn said(why: &Refused) -> String {
         Refused::Text(value) => {
             format!("{value:?} holds what Dashy would expand, markup, or a character no label carries")
         }
-    }
+    })
 }
 
 /// A refusal saying `detail`.

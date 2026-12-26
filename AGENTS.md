@@ -31,6 +31,13 @@ says how the catalogue pins this repository and how lemonfiber carries it.
   `dashy.check-takes-no-header`, `dashy.proxy-forwards-only-get`,
   `dashy.proxy-refuses-unnamed` and `dashy.pings-nothing` hold it there, against
   the addresses of Dashy's own that `config/dashy/conf.yml` names.
+- **Every proof holds of every page lemonfiber writes**, since the core asks them of the
+  running service at an update, when it holds the page last applied. `ASKED` in
+  `src/dashy/page.rs` names what they need named, only where the panel list's `hosts` hold
+  Dashy (`ARCH-R434`), and an address a proof needs refused is one no panel list gives.
+  `tests/proofs.rs` holds each declared proof to that.
+- **A change to what the adapter writes keeps the form before it in `earlier`**, so that a
+  page a household already holds is known for lemonfiber's own and written again.
 - **Every page sets `appConfig.preventWriteToDisk` and `disableConfiguration`**, the
   one this plugin ships and every one the adapter writes, and `dashy.save-refused`
   holds Dashy to refusing a save. Dashy's REST API stays off: `ENABLE_API` is never set.

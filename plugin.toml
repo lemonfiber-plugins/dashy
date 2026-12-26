@@ -86,15 +86,15 @@ Dashy refuses every save.
 id      = "dashy.unnamed-refused"
 service = "dashy"
 title   = "Dashy's server asks no address its page does not name"
-request = { method = "GET", path = "/status-check?url=http%3A%2F%2Fsonarr%3A8989%2Fping" }
+request = { method = "GET", path = "/status-check?url=http%3A%2F%2Fdashy%3A8080%2Frobots.txt" }
 expect  = { status = 200, json = { "/successStatus" = false, "/message" = "❌ Service Unavailable: Server resulted in EBLOCKED " } }
 fixture = "recordings/dashy/unnamed-refused.json"
 why     = """
 Dashy's own /status-check fetches whatever address its caller names, and the
 household reaches the page without signing in. lemonfiber-dashy's image asks
-only what the page names, so a service on the stack's network the page does
-not name is refused before anything is asked, where Dashy's own image would
-have asked it.
+only what the page names. Dashy's own `/robots.txt` answers whoever asks it and
+no page lemonfiber writes names it, so it is refused before anything is asked,
+where Dashy's own image asks it and calls it up.
 """
 
 [[proof]]
@@ -119,7 +119,7 @@ expect  = { status = 200, json = { "/successStatus" = false, "/message" = "❌ S
 fixture = "recordings/dashy/named-check-answers.json"
 why     = """
 A dashboard whose server refused every address would hold nobody to anything
-and show every service down. The page the plugin ships names Dashy's own
+and show every service down. The page lemonfiber writes names Dashy's own
 `/api`, which answers 404 because the page sets no API, and Dashy's server asks
 it and reports that answer, where an address the page does not name is refused
 before it is asked. So the refusals beside this one are
@@ -135,8 +135,8 @@ expect  = { status = 200, json = { "/successStatus" = false, "/message" = "❌ S
 fixture = "recordings/dashy/redirect-not-followed.json"
 why     = """
 An address the page names could answer with a redirect to one it does not, and
-a server following it would reach whatever the redirect says. The page the
-plugin ships names Dashy's icon folder, which Dashy answers with a 301 to the
+a server following it would reach whatever the redirect says. The page
+lemonfiber writes names Dashy's icon folder, which Dashy answers with a 301 to the
 same folder with a trailing slash, and Dashy's server refuses to follow even
 that.
 """

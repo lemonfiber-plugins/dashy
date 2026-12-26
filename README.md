@@ -17,22 +17,25 @@ Dashy's own server answers anybody who reaches the page, and its `/cors-proxy`,
 `/status-check` and `/ping-check` reach any address. The image lemonfiber runs is
 [`lemonfiber-dashy`](https://github.com/lemonfiber/lemonfiber-dashy)'s, which holds those
 endpoints to the addresses the page names, follows no redirect and pings nothing.
-`dashy.unnamed-refused` holds it to refusing a service the page does not name,
+`dashy.unnamed-refused` holds it to refusing an address the page does not name,
 `dashy.named-check-answers` to still asking one the page names,
 `dashy.redirect-not-followed` to following no redirect, `dashy.check-takes-no-header`
 to sending no header a caller hands a check, `dashy.proxy-forwards-only-get` to
 forwarding nothing but a GET, `dashy.proxy-refuses-unnamed` to forwarding to no
 address the page does not name, and `dashy.pings-nothing` to refusing every ping.
-The page this plugin ships names Dashy's own addresses for those proofs, until the
-adapter's first write replaces it.
+The page this plugin ships names Dashy's own addresses for those proofs, and so does
+every page the adapter writes for a panel list whose `hosts` hold Dashy, in a section
+shown to a group nobody is in, which Dashy's page neither draws nor checks. So a proof
+asked at an update holds of whichever page is there.
 Every page the adapter writes, and the one this plugin ships, sets
 `appConfig.preventWriteToDisk`, so Dashy refuses to save the page for anybody, and
 `disableConfiguration`, which closes its configuration menu.
 
 Each is YAML that is not bare JSON: a comment above a JSON body. Dashy's page draws
 nothing from a configuration that parses as JSON and applies none of its settings.
-`dashy.page` holds what Dashy serves to that. When it starts, the adapter writes
-lemonfiber's own page again where it is held without that comment.
+`dashy.page` holds what Dashy serves to that. When it starts, before it
+answers anything, the adapter writes lemonfiber's own page again where it is held without
+that comment or without the section its proofs ask of.
 
 ## What is here
 
