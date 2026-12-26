@@ -116,7 +116,7 @@ impl Dashy {
         let Some(written) = self.written().await? else {
             return Ok(());
         };
-        let earlier = page::earlier(&written).map_err(|why| refused(&said(&why)))?;
+        let earlier = page::earlier(&written).map_err(uncarried)?;
         if earlier.contains(&held) {
             return self.put(PAGE, rendered(&written)?).await;
         }
@@ -183,12 +183,12 @@ impl Showing for Dashy {
 
 /// The page Dashy reads for `panels`, or the refusal naming what of them no page carries.
 fn rendered(panels: &Panels) -> Result<String, Failure> {
-    page::rendered(panels).map_err(|why| refused(&said(&why)))
+    page::rendered(panels).map_err(uncarried)
 }
 
-/// What a refusal of the panel list says.
-fn said(why: &Refused) -> String {
-    match why {
+/// A panel list holding what no page could carry, refused naming it.
+fn uncarried(why: Refused) -> Failure {
+    refused(&match why {
         Refused::Address(value) => format!(
             "{value:?} is not an http or https address, or carries a part its place does not"
         ),
@@ -199,7 +199,7 @@ fn said(why: &Refused) -> String {
         Refused::Text(value) => {
             format!("{value:?} holds what Dashy would expand, markup, or a character no label carries")
         }
-    }
+    })
 }
 
 /// A refusal saying `detail`.
