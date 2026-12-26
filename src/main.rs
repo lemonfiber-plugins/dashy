@@ -36,6 +36,9 @@ async fn serve(settings: &Settings) -> Result<(), String> {
         std::path::Path::new(&settings.upstream),
         Endpoint::new(Arc::new(web), dashy_adapter::adapter::SERVING, SERVICE),
     );
+    if let Err(why) = dashy.headed().await {
+        eprintln!("dashy-adapter: Dashy's page was left as it is: {why}");
+    }
     let listener = tokio::net::TcpListener::bind(&settings.listen)
         .await
         .map_err(|why| format!("{} could not be listened on: {why}", settings.listen))?;

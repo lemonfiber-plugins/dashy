@@ -8,14 +8,22 @@
 //! metadata or cluster name, and it is written as it parses; a status page is such a service's
 //! origin; an icon is a name of letters, digits, `.`, `_` and `-`, or such an address;
 //! every other value is text with no control character, no markup and no variable Dashy
-//! reads from its environment. The page is JSON that serde quotes, so no value can carry
-//! structure of its own.
+//! reads from its environment.
+//!
+//! The page is [`HEADING`], a YAML comment, above JSON that serde quotes, so no value can
+//! carry structure of its own. Dashy's server and its page both read the configuration as
+//! YAML, and its page first tries each answer as JSON: one that parses is handed on as an
+//! object, which its YAML reader refuses, so it draws nothing and holds to no setting. No
+//! JSON begins with a comment and every YAML may, so what is written is always YAML to both.
 
 use lemonfiber_ports::service::{Entry, EntryWidget, PageWidget, Panels};
 use serde::Serialize;
 
 /// The page Dashy reads, in its configuration directory.
 pub const PAGE: &str = "conf.yml";
+
+/// The page's first line, which makes it YAML and never JSON.
+pub const HEADING: &str = "# Written by lemonfiber. This line keeps the file from being bare JSON, which Dashy's page draws nothing from.\n";
 
 /// What the page is titled.
 const TITLE: &str = "Home";
@@ -418,9 +426,15 @@ fn drawn(value: &str) -> String {
         )
 }
 
-/// `value` as the file holds it.
+/// `value` as the file holds it, below [`HEADING`].
 fn written(value: &impl Serialize) -> String {
-    serde_json::to_string_pretty(value).unwrap_or_default() + "\n"
+    let json = serde_json::to_string_pretty(value).unwrap_or_default();
+    format!("{HEADING}{json}\n")
+}
+
+/// Whether `held` is `page` without its [`HEADING`], which Dashy's page draws nothing from.
+pub(super) fn unheaded(held: &str, page: &str) -> bool {
+    page.strip_prefix(HEADING) == Some(held)
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+# Written by lemonfiber. This line keeps the file from being bare JSON, which Dashy's page draws nothing from.
 {
   "pageInfo": {
     "title": "Home"

@@ -34,6 +34,10 @@ says how the catalogue pins this repository and how lemonfiber carries it.
 - **Every page sets `appConfig.preventWriteToDisk` and `disableConfiguration`**, the
   one this plugin ships and every one the adapter writes, and `dashy.save-refused`
   holds Dashy to refusing a save. Dashy's REST API stays off: `ENABLE_API` is never set.
+- **No page is bare JSON.** Dashy's page parses any answer that is JSON into an object,
+  which its YAML reader refuses, so it draws "No Data Configured" and applies no setting,
+  `disableConfiguration` included. The shipped page and every written one begin with
+  `HEADING`, a comment, in `src/dashy/page.rs`; `dashy.page` and the tests hold them there.
 - **Its proofs' recordings sit under `recordings/dashy/`**, and its starting
   files under `config/dashy/` (`ARCH-R271`).
 - **Every service declares `reaches` and `asks_for`** (`ARCH-R270`).

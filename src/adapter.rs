@@ -19,7 +19,7 @@ pub const SERVING: &str = "http://dashy:8080";
 pub const UPSTREAM: &str = "Dashy";
 
 /// The Dashy release this adapter's recordings were taken from.
-pub const RELEASE: &str = "4.9.0";
+pub const RELEASE: &str = "4.10.4";
 
 include!(concat!(env!("OUT_DIR"), "/fronted.rs"));
 
