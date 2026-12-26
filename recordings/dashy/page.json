@@ -1,5 +1,5 @@
 {
-  "recorded_from": "ghcr.io/lemonfiber/dashy@sha256:e32e25bd0ffb8c90433c9c2aa959d7dff6a2b6a2ab6061d047daaf2711edde03",
+  "recorded_from": "ghcr.io/lemonfiber/dashy@sha256:283833b75a177a30eaa070b37cf3adb18b43fe58d37304c8eb60595b109fca91",
   "note": "The page Dashy serves its browser, asked of a fresh instance started from the plugin's own conf.yml: lemonfiber's title, and preventWriteToDisk set, so the page is the one lemonfiber wrote and Dashy holds it against saving.",
   "request": {"method": "GET", "path": "/conf.yml"},
   "response": {
