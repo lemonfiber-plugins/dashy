@@ -1,8 +1,8 @@
 //! Dashy, told what it shows through the page it reads in its configuration directory,
 //! `conf.yml`: its sections, each entry's link and status check, and its widgets.
 //!
-//! The page is written as JSON, which is YAML as Dashy reads it, so serde quotes every
-//! value and what is written reads back exactly. Every value is held to its grammar
+//! The page is written as YAML: a comment above JSON, so serde quotes every value and what
+//! is written reads back exactly. Every value is held to its grammar
 //! before anything is written. The panel list each write came from is kept beside the
 //! page, and a page that is neither the one last written nor the one the plugin ships is
 //! someone's own: it is named in the refusal and never written over.
@@ -99,13 +99,30 @@ impl Dashy {
             .transpose()
     }
 
+    /// Write lemonfiber's own page again where it is held without its heading, the one
+    /// Dashy's page draws nothing from. Any other page is left as it is.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`] where Dashy's configuration directory cannot be read or written.
+    pub async fn headed(&self) -> Result<(), Failure> {
+        let Some(held) = self.read(PAGE).await? else {
+            return Ok(());
+        };
+        let ours = ours(self.written().await?.as_ref())?;
+        match std::iter::once(SHIPPED.to_owned())
+            .chain(ours)
+            .find(|page| page::unheaded(&held, page))
+        {
+            Some(page) => self.put(PAGE, page).await,
+            None => Ok(()),
+        }
+    }
+
     /// Whether the page is someone's own: neither the one last written from `written`,
     /// nor the one the plugin ships, nor absent.
     async fn edited(&self, written: Option<&Panels>) -> Result<bool, Failure> {
-        let ours = written
-            .map(page::rendered)
-            .transpose()
-            .map_err(|why| refused(&said(&why)))?;
+        let ours = ours(written)?;
         Ok(self
             .read(PAGE)
             .await?
@@ -158,6 +175,14 @@ impl Showing for Dashy {
             hosts: Vec::new(),
         }))
     }
+}
+
+/// The page written from `written`, or none where nothing was.
+fn ours(written: Option<&Panels>) -> Result<Option<String>, Failure> {
+    written
+        .map(page::rendered)
+        .transpose()
+        .map_err(|why| refused(&said(&why)))
 }
 
 /// What a refusal of the panel list says.

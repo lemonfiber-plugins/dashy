@@ -1,7 +1,8 @@
 use lemonfiber_ports::service::{Entry, EntryWidget, Group, PageWidget, Panels};
 use serde_json::{json, Value};
 
-use super::{rendered, Refused, LONGEST};
+use super::{rendered, Refused, HEADING, LONGEST};
+use crate::dashy::SHIPPED;
 
 fn entry() -> Entry {
     Entry {
@@ -34,10 +35,19 @@ fn panels(entries: Vec<Entry>, widgets: Vec<PageWidget>) -> Panels {
     }
 }
 
+/// The configuration Dashy's page reads from the body it is served: an answer that parses
+/// as JSON is handed to its YAML reader as an object, which it refuses.
+fn read_by_dashys_page(body: &str) -> Option<Value> {
+    if serde_json::from_str::<Value>(body).is_ok() {
+        return None;
+    }
+    serde_norway::from_str(body).ok()
+}
+
 fn page(panels: &Panels) -> Value {
     rendered(panels)
         .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
+        .and_then(|text| read_by_dashys_page(&text))
         .unwrap_or(Value::Null)
 }
 
@@ -113,6 +123,35 @@ fn every_group_entry_and_widget_is_written_where_dashy_reads_it() {
 }
 
 #[test]
+fn dashys_page_reads_the_shipped_page_and_every_written_one_and_neither_as_bare_json() {
+    let nothing = rendered(&Panels {
+        groups: Vec::new(),
+        widgets: Vec::new(),
+        hosts: Vec::new(),
+    });
+    let something = rendered(&panels(vec![entry()], vec![PageWidget::Resources]));
+
+    for body in [Ok(SHIPPED.to_owned()), nothing, something] {
+        let body = body.unwrap_or_default();
+        let read = read_by_dashys_page(&body).unwrap_or_default();
+        assert_eq!(
+            read.pointer("/appConfig/disableConfiguration"),
+            Some(&json!(true)),
+            "{body}"
+        );
+        assert!(
+            read.pointer("/sections").is_some_and(Value::is_array),
+            "{body}"
+        );
+        assert_eq!(
+            body.strip_prefix(HEADING).and_then(read_by_dashys_page),
+            None,
+            "{body}"
+        );
+    }
+}
+
+#[test]
 fn a_page_with_no_widgets_has_no_search_and_no_machine_section() {
     assert_eq!(
         page(&panels(vec![entry()], Vec::new()))
@@ -169,7 +208,7 @@ fn the_page_the_plugin_ships_is_the_dashboard_checking_itself() {
         })
         .ok()
         .as_deref(),
-        Some(include_str!("../../../config/dashy/conf.yml"))
+        Some(SHIPPED)
     );
 }
 

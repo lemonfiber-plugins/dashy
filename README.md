@@ -26,7 +26,13 @@ address the page does not name, and `dashy.pings-nothing` to refusing every ping
 The page this plugin ships names Dashy's own addresses for those proofs, until the
 adapter's first write replaces it.
 Every page the adapter writes, and the one this plugin ships, sets
-`appConfig.preventWriteToDisk`, so Dashy refuses to save the page for anybody.
+`appConfig.preventWriteToDisk`, so Dashy refuses to save the page for anybody, and
+`disableConfiguration`, which closes its configuration menu.
+
+Each is YAML that is not bare JSON: a comment above a JSON body. Dashy's page draws
+nothing from a configuration that parses as JSON and applies none of its settings.
+`dashy.page` holds what Dashy serves to that. When it starts, the adapter writes
+lemonfiber's own page again where it is held without that comment.
 
 ## What is here
 
