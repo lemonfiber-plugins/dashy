@@ -5,7 +5,7 @@ use lemonfiber_adapter_kit::endpoint::Endpoint;
 use lemonfiber_ports::http::{Http, Request, Response, Unreachable};
 use lemonfiber_ports::service::{Entry, Failure, Group, PageWidget, Panels, Showing};
 
-use super::page::{earlier, HEADING, PAGE};
+use super::page::{earlier, earlier_shipped, HEADING, PAGE};
 use super::{Dashy, HEALTH, SERVICE, SHIPPED, WRITTEN};
 use crate::adapter::SERVING;
 
@@ -136,16 +136,22 @@ async fn a_page_changed_by_hand_is_left_as_it_is_and_named() {
 }
 
 #[tokio::test]
-async fn the_shipped_page_held_without_its_heading_is_written_with_it() {
+async fn the_page_shipped_in_an_earlier_form_is_written_in_the_present_one() {
     let directory = Directory::new("earlier-shipped");
-    let _ = std::fs::write(
-        directory.0.join(PAGE),
-        SHIPPED.strip_prefix(HEADING).unwrap_or_default(),
+    let forms = earlier_shipped(SHIPPED);
+    assert!(forms.iter().all(|form| form.contains("\"hl-dashy\"")));
+    assert_eq!(
+        forms.each_ref().map(|form| form.starts_with(HEADING)),
+        [true, false]
     );
 
-    assert!(dashy(&directory.0).brought_over().await.is_ok());
+    for form in forms {
+        let _ = std::fs::write(directory.0.join(PAGE), form);
 
-    assert_eq!(directory.file(PAGE), SHIPPED);
+        assert!(dashy(&directory.0).brought_over().await.is_ok());
+
+        assert_eq!(directory.file(PAGE), SHIPPED);
+    }
 }
 
 #[tokio::test]

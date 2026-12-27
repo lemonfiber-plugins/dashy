@@ -6,7 +6,9 @@
 //! host is one of the panel list's `hosts`, the names the core gives a check at, each a
 //! single label and never a name a container's hosts file holds, a container's id or a
 //! metadata or cluster name, and it is written as it parses; a status page is such a service's
-//! origin; an icon is a name of letters, digits, `.`, `_` and `-`, or such an address;
+//! origin; an icon is a name of letters, digits, `.`, `_` and `-`, or such an address, and
+//! only the name of a PNG is drawn, from the folder lemonfiber puts Dashy's pictures in, so
+//! the page asks no other host for one;
 //! every other value is text with no control character, no markup and no variable Dashy
 //! reads from its environment.
 //!
@@ -59,11 +61,17 @@ const STATUS_PAGE: &str = "uptime-kuma-status-page";
 /// Dashy's widget for the machine's processor and memory use.
 const SYSTEM: &str = "system-info";
 
-/// How Dashy names an icon from the dashboard icons.
+/// What the name of a picture ends with.
+const PICTURE: &str = ".png";
+
+/// How the page named an icon from the dashboard icons before its pictures were the stack's.
 const DASHBOARD_ICON: &str = "hl-";
 
-/// The picture files an icon's name may end in.
-const PICTURES: [&str; 3] = ["png", "svg", "webp"];
+/// The picture files an icon's name could end in then.
+const EARLIER_PICTURES: [&str; 3] = ["png", "svg", "webp"];
+
+/// The picture the page the plugin ships shows.
+const SHIPPED_PICTURE: &str = "dashy.png";
 
 /// What Dashy replaces from its environment wherever a value holds it.
 const EXPANDED: [&str; 3] = ["DASHY_", "VITE_APP_", "VUE_APP_"];
@@ -117,20 +125,35 @@ pub enum Refused {
 ///
 /// [`Refused`] naming the first value that is not of its grammar.
 pub fn rendered(panels: &Panels) -> Result<String, Refused> {
-    let mut page = configuration(panels)?;
+    let mut page = configuration(panels, picture)?;
     page.sections.extend(asked(&panels.hosts));
     Ok(headed(&json(&page)))
 }
 
-/// The forms lemonfiber wrote the page for `panels` in before it named what the proofs ask:
-/// without its [`HEADING`], and with it.
-pub(super) fn earlier(panels: &Panels) -> Result<[String; 2], Refused> {
-    let json = json(&configuration(panels)?);
-    Ok([json.clone(), headed(&json)])
+/// The forms lemonfiber wrote the page for `panels` in before its pictures were the
+/// stack's: before it named what the proofs ask, without its [`HEADING`] and with it, and
+/// naming it.
+pub(super) fn earlier(panels: &Panels) -> Result<[String; 3], Refused> {
+    let mut page = configuration(panels, |icon| drawn(icon).map(Some))?;
+    let unasked = json(&page);
+    page.sections.extend(asked(&panels.hosts));
+    Ok([unasked.clone(), headed(&unasked), headed(&json(&page))])
 }
 
-/// What `panels` shows, as Dashy reads it.
-fn configuration(panels: &Panels) -> Result<Configuration, Refused> {
+/// The forms the page `shipped` was shipped in before its pictures were the stack's: with
+/// its [`HEADING`], and without it.
+pub(super) fn earlier_shipped(shipped: &str) -> [String; 2] {
+    let named = drawn(SHIPPED_PICTURE).unwrap_or_default();
+    let page = shipped.replace(&format!("\"{SHIPPED_PICTURE}\""), &format!("\"{named}\""));
+    let bare = page.strip_prefix(HEADING).unwrap_or(&page).to_owned();
+    [page, bare]
+}
+
+/// How an entry's icon is written on the page: none where it is left out.
+type Drawing = fn(&str) -> Result<Option<String>, Refused>;
+
+/// What `panels` shows, as Dashy reads it, each icon written as `drawing` has it.
+fn configuration(panels: &Panels, drawing: Drawing) -> Result<Configuration, Refused> {
     let mut sections = panels
         .groups
         .iter()
@@ -141,7 +164,7 @@ fn configuration(panels: &Panels) -> Result<Configuration, Refused> {
                 items: group
                     .entries
                     .iter()
-                    .map(|entry| item(entry, &panels.hosts))
+                    .map(|entry| item(entry, &panels.hosts, drawing))
                     .collect::<Result<_, _>>()?,
                 widgets: group
                     .entries
@@ -307,12 +330,13 @@ struct StatusPage {
     slug: String,
 }
 
-/// One entry as Dashy reads it, every value held to its grammar and its check to `hosts`.
-fn item(entry: &Entry, hosts: &[String]) -> Result<Item, Refused> {
+/// One entry as Dashy reads it, its icon written as `drawing` has it, every value held to
+/// its grammar and its check to `hosts`.
+fn item(entry: &Entry, hosts: &[String], drawing: Drawing) -> Result<Item, Refused> {
     Ok(Item {
         title: text(&entry.name)?,
         description: Some(text(&entry.description)?),
-        icon: Some(icon(&entry.icon)?),
+        icon: drawing(&entry.icon)?,
         url: address(&entry.link)?,
         status_check: entry.check.is_some(),
         status_check_url: entry
@@ -460,10 +484,17 @@ fn icon(value: &str) -> Result<String, Refused> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'));
     if named && unexpanded(value) {
-        Ok(drawn(value))
+        Ok(value.to_owned())
     } else {
         address(value).map_err(|_| Refused::Icon(value.to_owned()))
     }
+}
+
+/// The icon `value` as Dashy draws it from its own folder of icons, where it is the name of
+/// a picture; none for any other name and for an address, which a browser would ask
+/// another host for.
+fn picture(value: &str) -> Result<Option<String>, Refused> {
+    icon(value).map(|icon| Some(icon).filter(|icon| !icon.contains('/') && icon.ends_with(PICTURE)))
 }
 
 /// `value`, where it holds no control character and nothing Dashy expands.
@@ -485,16 +516,17 @@ fn unexpanded(value: &str) -> bool {
     !EXPANDED.iter().any(|prefix| value.contains(prefix))
 }
 
-/// An icon's plain name as Dashy draws it: a file name from the dashboard icons by its
-/// stem, any other name as it is.
-fn drawn(value: &str) -> String {
-    value
+/// The icon `value` as the page named it before its pictures were the stack's: a file name
+/// from the dashboard icons by its stem, any other name or address as it is.
+fn drawn(value: &str) -> Result<String, Refused> {
+    let icon = icon(value)?;
+    let stem = icon
         .rsplit_once('.')
-        .filter(|(stem, kind)| !stem.is_empty() && PICTURES.contains(kind))
-        .map_or_else(
-            || value.to_owned(),
-            |(stem, _)| format!("{DASHBOARD_ICON}{stem}"),
-        )
+        .filter(|(stem, kind)| {
+            !stem.contains('/') && !stem.is_empty() && EARLIER_PICTURES.contains(kind)
+        })
+        .map(|(stem, _)| format!("{DASHBOARD_ICON}{stem}"));
+    Ok(stem.unwrap_or(icon))
 }
 
 /// `value` as JSON that ends its last line.
@@ -505,11 +537,6 @@ fn json(value: &impl Serialize) -> String {
 /// `json` below [`HEADING`].
 fn headed(json: &str) -> String {
     format!("{HEADING}{json}")
-}
-
-/// Whether `held` is `page` without its [`HEADING`], which Dashy's page draws nothing from.
-pub(super) fn unheaded(held: &str, page: &str) -> bool {
-    page.strip_prefix(HEADING) == Some(held)
 }
 
 #[cfg(test)]

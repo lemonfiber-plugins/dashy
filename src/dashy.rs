@@ -100,7 +100,8 @@ impl Dashy {
     }
 
     /// Write lemonfiber's own page again where it is held in a form lemonfiber wrote before,
-    /// which Dashy's page draws nothing from or which names nothing the plugin's proofs ask.
+    /// which Dashy's page draws nothing from, which names nothing the plugin's proofs ask, or
+    /// which names a picture at another host.
     /// Any other page is left as it is.
     ///
     /// # Errors
@@ -110,7 +111,7 @@ impl Dashy {
         let Some(held) = self.read(PAGE).await? else {
             return Ok(());
         };
-        if page::unheaded(&held, SHIPPED) {
+        if page::earlier_shipped(SHIPPED).contains(&held) {
             return self.put(PAGE, SHIPPED.to_owned()).await;
         }
         let Some(written) = self.written().await? else {

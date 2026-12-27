@@ -1,7 +1,9 @@
 use lemonfiber_ports::service::{Entry, EntryWidget, Group, PageWidget, Panels};
 use serde_json::{json, Value};
 
-use super::{configuration, headed, json as laid_out, rendered, Refused, HEADING, LONGEST};
+use super::{
+    configuration, earlier, headed, json as laid_out, picture, rendered, Refused, HEADING, LONGEST,
+};
 use crate::dashy::SHIPPED;
 
 fn entry() -> Entry {
@@ -95,7 +97,7 @@ fn every_group_entry_and_widget_is_written_where_dashy_reads_it() {
                         {
                             "title": "Jellyfin",
                             "description": "Watch your library",
-                            "icon": "hl-jellyfin",
+                            "icon": "jellyfin.png",
                             "url": "http://192.0.2.10:8096",
                             "statusCheck": true,
                             "statusCheckUrl": "http://jellyfin:8096/health"
@@ -103,7 +105,6 @@ fn every_group_entry_and_widget_is_written_where_dashy_reads_it() {
                         {
                             "title": "Uptime Kuma",
                             "description": "Watch your library",
-                            "icon": "https://cdn.example/kuma.svg",
                             "url": "http://192.0.2.10:8096",
                             "statusCheck": false
                         }
@@ -204,33 +205,36 @@ fn the_page_the_plugin_ships_is_the_dashboard_checking_itself() {
         widget: None,
     };
     assert_eq!(
-        configuration(&Panels {
-            groups: vec![Group {
-                name: "This dashboard".to_owned(),
-                entries: vec![
-                    own(
-                        "Dashy",
-                        "This page",
-                        "http://dashy:8080/",
-                        "http://dashy:8080/healthz"
-                    ),
-                    own(
-                        "API",
-                        "Answers nobody, as this page sets no API",
-                        "http://dashy:8080/",
-                        "http://dashy:8080/api"
-                    ),
-                    own(
-                        "Icons",
-                        "The folder of icons this page draws from",
-                        "http://dashy:8080/item-icons/",
-                        "http://dashy:8080/item-icons"
-                    ),
-                ],
-            }],
-            widgets: Vec::new(),
-            hosts: vec!["dashy".to_owned()],
-        })
+        configuration(
+            &Panels {
+                groups: vec![Group {
+                    name: "This dashboard".to_owned(),
+                    entries: vec![
+                        own(
+                            "Dashy",
+                            "This page",
+                            "http://dashy:8080/",
+                            "http://dashy:8080/healthz"
+                        ),
+                        own(
+                            "API",
+                            "Answers nobody, as this page sets no API",
+                            "http://dashy:8080/",
+                            "http://dashy:8080/api"
+                        ),
+                        own(
+                            "Icons",
+                            "The folder of icons this page draws from",
+                            "http://dashy:8080/item-icons/",
+                            "http://dashy:8080/item-icons"
+                        ),
+                    ],
+                }],
+                widgets: Vec::new(),
+                hosts: vec!["dashy".to_owned()],
+            },
+            picture
+        )
         .map(|page| headed(&laid_out(&page)))
         .ok()
         .as_deref(),
@@ -238,25 +242,42 @@ fn the_page_the_plugin_ships_is_the_dashboard_checking_itself() {
     );
 }
 
+/// What the page names for an entry whose icon is `asked`: now, and in each form before.
+fn icons(asked: &str) -> (Option<Value>, Vec<Option<Value>>) {
+    let mut one = entry();
+    one.icon = asked.to_owned();
+    let shown = panels(vec![one], Vec::new());
+    let icon = |page: Value| page.pointer("/sections/0/items/0/icon").cloned();
+    let before = earlier(&shown)
+        .unwrap_or_default()
+        .iter()
+        .map(|form| icon(serde_norway::from_str(form).unwrap_or_default()))
+        .collect();
+    (icon(page(&shown)), before)
+}
+
 #[test]
-fn an_icon_file_name_is_drawn_from_the_dashboard_icons_and_any_other_name_as_it_is() {
-    for (asked, drawn) in [
-        ("sonarr.png", "hl-sonarr"),
-        ("radarr.svg", "hl-radarr"),
-        ("lidarr.webp", "hl-lidarr"),
-        ("mdi-television", "mdi-television"),
-        ("notes.txt", "notes.txt"),
-        ("si-github", "si-github"),
+fn only_a_picture_in_dashys_own_folder_is_drawn_and_nothing_another_host_is_asked_for() {
+    for (asked, now, before) in [
+        ("sonarr.png", Some("sonarr.png"), "hl-sonarr"),
+        ("komga.own.png", Some("komga.own.png"), "hl-komga.own"),
+        ("generic.png", Some("generic.png"), "hl-generic"),
+        ("radarr.svg", None, "hl-radarr"),
+        ("lidarr.webp", None, "hl-lidarr"),
+        ("mdi-television", None, "mdi-television"),
+        ("si-github", None, "si-github"),
+        ("hl-dashy", None, "hl-dashy"),
+        ("favicon", None, "favicon"),
+        ("conformance", None, "conformance"),
+        (
+            "https://cdn.example/kuma.png",
+            None,
+            "https://cdn.example/kuma.png",
+        ),
     ] {
-        let mut one = entry();
-        one.icon = asked.to_owned();
-        assert_eq!(
-            page(&panels(vec![one], Vec::new()))
-                .pointer("/sections/0/items/0/icon")
-                .cloned(),
-            Some(json!(drawn)),
-            "{asked}"
-        );
+        let (drawn, earlier) = icons(asked);
+        assert_eq!(drawn, now.map(|name| json!(name)), "{asked}");
+        assert_eq!(earlier, vec![Some(json!(before)); 3], "{asked}");
     }
 }
 
