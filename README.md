@@ -19,10 +19,11 @@ Dashy's own server answers anybody who reaches the page, and its `/cors-proxy`,
 endpoints to the addresses the page names, follows no redirect and pings nothing.
 `dashy.unnamed-refused` holds it to refusing an address the page does not name,
 `dashy.named-check-answers` to still asking one the page names,
-`dashy.redirect-not-followed` to following no redirect, `dashy.check-takes-no-header`
-to sending no header a caller hands a check, `dashy.proxy-forwards-only-get` to
-forwarding nothing but a GET, `dashy.proxy-refuses-unnamed` to forwarding to no
-address the page does not name, and `dashy.pings-nothing` to refusing every ping.
+`dashy.redirect-not-followed` to reading a redirect itself and not what is behind it,
+`dashy.check-takes-no-header` to sending no header a caller hands a check,
+`dashy.proxy-forwards-only-get` to forwarding nothing but a GET,
+`dashy.proxy-refuses-unnamed` to forwarding to no address the page does not name, and
+`dashy.pings-nothing` to refusing every ping.
 The page this plugin ships names Dashy's own addresses for those proofs, and so does
 every page the adapter writes for a panel list whose `hosts` hold Dashy, in a section
 shown to a group nobody is in, which Dashy's page neither draws nor checks. So a proof
