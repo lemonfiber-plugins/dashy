@@ -35,8 +35,8 @@
     {
       "id": "dashy.redirect-not-followed",
       "kind": "proof",
-      "outcome": "passed",
-      "detail": ""
+      "outcome": "failed",
+      "detail": "/message is \"\u2705 Server responded with 301 - Moved Permanently. \\n\u23f1\ufe0fTook 3 ms\", and it declares \"\u274c Service Unavailable: Server resulted in EBLOCKED \"; /successStatus is true, and it declares false"
     },
     {
       "id": "dashy.check-takes-no-header",
