@@ -131,7 +131,7 @@ the page's names at work rather than a server that asks nothing.
 id      = "dashy.redirect-not-followed"
 service = "dashy"
 title   = "Dashy's server follows no redirect from an address its page names"
-request = { method = "GET", path = "/status-check?url=http%3A%2F%2Fdashy%3A8080%2Fitem-icons" }
+request = { method = "GET", path = "/status-check?url=http%3A%2F%2Fdashy%3A8080%2Fitem-icons", varies = { "/message" = "✅ Server responded with 301 - Moved Permanently\\. \n⏱️Took [0-9]+ ms", "/timeTaken" = "[0-9]+" } }
 expect  = { status = 200, json = { "/successStatus" = true, "/statusCode" = 301 } }
 fixture = "recordings/dashy/redirect-not-followed.json"
 why     = """
@@ -141,7 +141,8 @@ lemonfiber writes names Dashy's icon folder, which Dashy answers with a 301 to t
 same folder with a trailing slash, which answers 404. Dashy's server reports the
 301, where one that followed it would report the 404. That the address behind a
 redirect is never asked is held where the image is built, by
-lemonfiber-dashy's own test of the check.
+lemonfiber-dashy's own test of the check. How long the check took is a fact of
+the run that asked, so its two places are held to their shape.
 """
 
 [[proof]]
