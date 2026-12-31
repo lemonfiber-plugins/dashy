@@ -1,3 +1,4 @@
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -241,6 +242,25 @@ async fn a_directory_that_is_not_there_is_unavailable() {
 }
 
 #[tokio::test]
+async fn a_directory_nothing_can_be_written_in_is_unavailable_and_left_as_it_is() {
+    let directory = Directory::shipped("read-only");
+    let allow = |mode| {
+        std::fs::set_permissions(&directory.0, std::fs::Permissions::from_mode(mode)).is_ok()
+    };
+    assert!(allow(0o500));
+
+    let refused = dashy(&directory.0).apply(&panels()).await;
+
+    assert!(allow(0o700));
+    assert!(
+        matches!(refused, Err(Failure::Unavailable { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(directory.file(PAGE), SHIPPED);
+    assert!(directory.file(WRITTEN).is_empty());
+}
+
+#[tokio::test]
 async fn a_record_that_cannot_be_read_is_refused() {
     let directory = Directory::shipped("unreadable");
     let _ = std::fs::write(directory.0.join(WRITTEN), "not json");
@@ -359,6 +379,12 @@ async fn a_record_holding_what_no_page_could_carry_is_refused() {
         dashy(&directory.0).panels().await,
         Err(Failure::Refused { .. })
     ));
+    let _ = std::fs::write(directory.0.join(PAGE), "somebody's own");
+    assert!(matches!(
+        dashy(&directory.0).brought_over().await,
+        Err(Failure::Refused { .. })
+    ));
+    assert_eq!(directory.file(PAGE), "somebody's own");
 }
 
 #[tokio::test]

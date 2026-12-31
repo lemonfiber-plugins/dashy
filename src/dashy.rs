@@ -31,6 +31,8 @@ const MODE: u32 = 0o644;
 /// The panel list the files were last written from, beside them.
 pub const WRITTEN: &str = "lemonfiber-panels.json";
 
+const READ_AS_ANOTHER: &str = "the panel list written reads back as another";
+
 /// The page the plugin ships, which lemonfiber writes before Dashy first starts.
 const SHIPPED: &str = include_str!("../config/dashy/conf.yml");
 
@@ -66,8 +68,9 @@ impl Dashy {
 
     /// What `file` holds, or none where it is not there.
     async fn read(&self, file: &'static str) -> Result<Option<String>, Failure> {
-        Shared::at(&self.directory)
-            .read(&SharedName::new(file).map_err(|why| self.unshared(file, &why))?)
+        let directory = Shared::at(&self.directory);
+        let reading = async { directory.read(&SharedName::new(file)?).await };
+        reading
             .await
             .map_err(|why| self.unshared(file, &why))?
             .map(|bytes| {
@@ -79,14 +82,12 @@ impl Dashy {
 
     /// Write `contents` to `file` in Dashy's configuration directory, in one step.
     async fn put(&self, file: &'static str, contents: String) -> Result<(), Failure> {
-        Shared::at(&self.directory)
-            .write(
-                &SharedName::new(file).map_err(|why| self.unshared(file, &why))?,
-                contents.into_bytes(),
-                MODE,
-            )
-            .await
-            .map_err(|why| self.unshared(file, &why))
+        let directory = Shared::at(&self.directory);
+        let writing = async {
+            let name = SharedName::new(file)?;
+            directory.write(&name, contents.into_bytes(), MODE).await
+        };
+        writing.await.map_err(|why| self.unshared(file, &why))
     }
 
     /// The panel list last written, or none where nothing was.
@@ -202,13 +203,10 @@ impl Showing for Dashy {
         let record = serde_json::to_string(panels).unwrap_or_default();
         self.put(WRITTEN, record).await?;
         self.put(PAGE, rendered).await?;
-        if &self.panels().await? == panels {
-            Ok(())
-        } else {
-            Err(self
-                .serving
-                .refused_itself("the panel list written reads back as another"))
-        }
+        let is_kept = self.panels().await? == *panels;
+        is_kept
+            .then_some(())
+            .ok_or_else(|| self.serving.refused_itself(READ_AS_ANOTHER))
     }
 
     async fn panels(&self) -> Result<Panels, Failure> {
