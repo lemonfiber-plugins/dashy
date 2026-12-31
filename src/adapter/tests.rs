@@ -147,6 +147,27 @@ async fn panels_applied_over_the_contract_are_written_and_read_back() {
 }
 
 #[tokio::test]
+async fn a_page_changed_by_hand_is_named_over_the_contract() {
+    let directory = Directory::new("changed");
+    assert!(std::fs::create_dir_all(&directory.0).is_ok());
+    assert!(std::fs::write(directory.0.join("conf.yml"), "sections: []\n").is_ok());
+    let dashy = Arc::new(Dashy::at(&directory.0, serving(Some(200))));
+
+    let (status, body) = answered(
+        dashy,
+        "POST",
+        "/lemonfiber/dashboard.show/v1/panels",
+        Some(&a_key()),
+        "{}",
+    )
+    .await;
+
+    assert!(!status.is_success(), "{status}");
+    let told = String::from_utf8_lossy(&body);
+    assert!(told.contains("conf.yml was changed by hand"), "{told}");
+}
+
+#[tokio::test]
 async fn it_is_not_ready_while_dashy_does_not_answer() {
     let directory = Directory::new("unanswered");
     assert!(std::fs::create_dir_all(&directory.0).is_ok());

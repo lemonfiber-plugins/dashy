@@ -65,27 +65,28 @@ impl Dashy {
     }
 
     /// What `file` holds, or none where it is not there.
-    async fn read(&self, file: &str) -> Result<Option<String>, Failure> {
+    async fn read(&self, file: &'static str) -> Result<Option<String>, Failure> {
         Shared::at(&self.directory)
-            .read(&SharedName::new(file).map_err(unshared)?)
+            .read(&SharedName::new(file).map_err(|why| self.unshared(file, &why))?)
             .await
-            .map_err(unshared)?
+            .map_err(|why| self.unshared(file, &why))?
             .map(|bytes| {
-                String::from_utf8(bytes).map_err(|_| refused(&format!("{file} is not text")))
+                String::from_utf8(bytes)
+                    .map_err(|_| self.serving.refused_in_parts(&[file, " is not text"]))
             })
             .transpose()
     }
 
     /// Write `contents` to `file` in Dashy's configuration directory, in one step.
-    async fn put(&self, file: &str, contents: String) -> Result<(), Failure> {
+    async fn put(&self, file: &'static str, contents: String) -> Result<(), Failure> {
         Shared::at(&self.directory)
             .write(
-                &SharedName::new(file).map_err(unshared)?,
+                &SharedName::new(file).map_err(|why| self.unshared(file, &why))?,
                 contents.into_bytes(),
                 MODE,
             )
             .await
-            .map_err(unshared)
+            .map_err(|why| self.unshared(file, &why))
     }
 
     /// The panel list last written, or none where nothing was.
@@ -93,8 +94,10 @@ impl Dashy {
         self.read(WRITTEN)
             .await?
             .map(|text| {
-                serde_json::from_str(&text)
-                    .map_err(|_| refused("the panel list written could not be read"))
+                serde_json::from_str(&text).map_err(|_| {
+                    self.serving
+                        .refused_itself("the panel list written could not be read")
+                })
             })
             .transpose()
     }
@@ -117,9 +120,9 @@ impl Dashy {
         let Some(written) = self.written().await? else {
             return Ok(());
         };
-        let earlier = page::earlier(&written).map_err(uncarried)?;
+        let earlier = page::earlier(&written).map_err(|why| self.uncarried(&why))?;
         if earlier.contains(&held) {
-            return self.put(PAGE, rendered(&written)?).await;
+            return self.put(PAGE, self.rendered(&written)?).await;
         }
         Ok(())
     }
@@ -127,11 +130,50 @@ impl Dashy {
     /// Whether the page is someone's own: neither the one last written from `written`,
     /// nor the one the plugin ships, nor absent.
     async fn edited(&self, written: Option<&Panels>) -> Result<bool, Failure> {
-        let ours = written.map(rendered).transpose()?;
+        let ours = written.map(|panels| self.rendered(panels)).transpose()?;
         Ok(self
             .read(PAGE)
             .await?
             .is_some_and(|held| held != SHIPPED && Some(&held) != ours.as_ref()))
+    }
+
+    /// The page Dashy reads for `panels`, or the refusal saying what of them no page carries.
+    fn rendered(&self, panels: &Panels) -> Result<String, Failure> {
+        page::rendered(panels).map_err(|why| self.uncarried(&why))
+    }
+
+    /// A panel list holding what no page could carry, refused saying what it is.
+    fn uncarried(&self, why: &Refused) -> Failure {
+        self.serving.refused_itself(match why {
+            Refused::Address(_) => {
+                "an address in the panel list is not an http or https address, or carries a part its place does not"
+            }
+            Refused::Icon(_) => {
+                "an icon in the panel list is not an icon's name or address"
+            }
+            Refused::Unreached(_) => {
+                "an address in the panel list is not on a host the list names, the services on the stack's network Dashy's server alone is let reach"
+            }
+            Refused::Text(_) => {
+                "a text in the panel list holds what Dashy would expand, markup, or a character no label carries"
+            }
+        })
+    }
+
+    /// Why `file` in Dashy's configuration directory could not be reached: a link or a file that
+    /// is not plain is refused by name, and a directory that is not there to read or write leaves
+    /// Dashy unavailable.
+    fn unshared(&self, file: &'static str, why: &Unshared) -> Failure {
+        let why = match why {
+            Unshared::Failed(..) => {
+                return Failure::Unavailable {
+                    service: SERVICE.to_owned(),
+                }
+            }
+            Unshared::Named(_) | Unshared::Linked(_) => " is a link or not a plain file",
+            Unshared::Large(_) => " is larger than any this adapter reads",
+        };
+        self.serving.refused_in_parts(&[file, why])
     }
 }
 
@@ -150,12 +192,12 @@ fn asked(serving: &Endpoint) -> Request {
 #[async_trait]
 impl Showing for Dashy {
     async fn apply(&self, panels: &Panels) -> Result<(), Failure> {
-        let rendered = rendered(panels)?;
+        let rendered = self.rendered(panels)?;
         let written = self.written().await?;
         if self.edited(written.as_ref()).await? {
-            return Err(refused(&format!(
-                "{PAGE} was changed by hand, so it is left as it is"
-            )));
+            return Err(self
+                .serving
+                .refused_in_parts(&[PAGE, " was changed by hand, so it is left as it is"]));
         }
         let record = serde_json::to_string(panels).unwrap_or_default();
         self.put(WRITTEN, record).await?;
@@ -163,63 +205,25 @@ impl Showing for Dashy {
         if &self.panels().await? == panels {
             Ok(())
         } else {
-            Err(refused("the panel list written reads back as another"))
+            Err(self
+                .serving
+                .refused_itself("the panel list written reads back as another"))
         }
     }
 
     async fn panels(&self) -> Result<Panels, Failure> {
         let written = self.written().await?;
         if self.edited(written.as_ref()).await? {
-            return Err(refused(&format!(
-                "{PAGE} was changed by hand, so what it shows is not lemonfiber's"
-            )));
+            return Err(self.serving.refused_in_parts(&[
+                PAGE,
+                " was changed by hand, so what it shows is not lemonfiber's",
+            ]));
         }
         Ok(written.unwrap_or(Panels {
             groups: Vec::new(),
             widgets: Vec::new(),
             hosts: Vec::new(),
         }))
-    }
-}
-
-/// The page Dashy reads for `panels`, or the refusal naming what of them no page carries.
-fn rendered(panels: &Panels) -> Result<String, Failure> {
-    page::rendered(panels).map_err(uncarried)
-}
-
-/// A panel list holding what no page could carry, refused naming it.
-fn uncarried(why: Refused) -> Failure {
-    refused(&match why {
-        Refused::Address(value) => format!(
-            "{value:?} is not an http or https address, or carries a part its place does not"
-        ),
-        Refused::Icon(value) => format!("{value:?} is not an icon's name or address"),
-        Refused::Unreached(value) => format!(
-            "{value:?} is not on a host the panel list names, the services on the stack's network Dashy's server alone is let reach"
-        ),
-        Refused::Text(value) => {
-            format!("{value:?} holds what Dashy would expand, markup, or a character no label carries")
-        }
-    })
-}
-
-/// A refusal saying `detail`.
-fn refused(detail: &str) -> Failure {
-    Failure::Refused {
-        service: SERVICE.to_owned(),
-        detail: detail.to_owned(),
-    }
-}
-
-/// A file in Dashy's configuration directory that could not be reached: a link or
-/// a file that is not plain is refused by name, and a directory that is not there to
-/// read or write leaves Dashy unavailable.
-fn unshared(why: Unshared) -> Failure {
-    match why {
-        Unshared::Failed(..) => Failure::Unavailable {
-            service: SERVICE.to_owned(),
-        },
-        refusal => refused(&refusal.to_string()),
     }
 }
 

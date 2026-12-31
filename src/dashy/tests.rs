@@ -252,7 +252,7 @@ async fn a_record_that_cannot_be_read_is_refused() {
 }
 
 #[tokio::test]
-async fn a_bad_icon_or_label_is_refused_naming_it() {
+async fn a_bad_icon_or_label_is_refused_saying_which_of_them_it_is() {
     let directory = Directory::shipped("named");
     let dashy = dashy(&directory.0);
     let mut iconned = panels();
@@ -269,8 +269,8 @@ async fn a_bad_icon_or_label_is_refused_naming_it() {
     }
 
     for (asked, named) in [
-        (iconned, "javascript:alert(1)"),
-        (labelled, "VITE_APP_SECRET"),
+        (iconned, "an icon in the panel list"),
+        (labelled, "a text in the panel list"),
     ] {
         let refused = dashy.apply(&asked).await;
         assert!(
@@ -328,6 +328,22 @@ async fn a_file_that_is_not_text_is_refused_naming_it() {
 }
 
 #[tokio::test]
+async fn a_file_larger_than_any_it_reads_is_refused_naming_it() {
+    let directory = Directory::shipped("large");
+    let large = std::fs::File::create(directory.0.join(PAGE));
+    assert!(large
+        .and_then(|file| file.set_len(lemonfiber_adapter_kit::shared::LARGEST + 1))
+        .is_ok());
+
+    let refused = dashy(&directory.0).apply(&panels()).await;
+
+    assert!(
+        matches!(&refused, Err(Failure::Refused { detail, .. }) if detail.contains("conf.yml is larger")),
+        "{refused:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_record_holding_what_no_page_could_carry_is_refused() {
     let directory = Directory::shipped("unrenderable");
     let mut held = panels();
@@ -346,7 +362,7 @@ async fn a_record_holding_what_no_page_could_carry_is_refused() {
 }
 
 #[tokio::test]
-async fn a_check_off_the_stacks_network_is_refused_naming_it_before_anything_is_written() {
+async fn a_check_off_the_stacks_network_is_refused_saying_so_before_anything_is_written() {
     let directory = Directory::shipped("unreached");
     let mut asked = panels();
     if let Some(entry) = asked
@@ -360,7 +376,7 @@ async fn a_check_off_the_stacks_network_is_refused_naming_it_before_anything_is_
     let refused = dashy(&directory.0).apply(&asked).await;
 
     assert!(
-        matches!(&refused, Err(Failure::Refused { detail, .. }) if detail.contains("169.254.169.254")),
+        matches!(&refused, Err(Failure::Refused { detail, .. }) if detail.contains("not on a host the list names")),
         "{refused:?}"
     );
     assert_eq!(directory.file(PAGE), SHIPPED);
