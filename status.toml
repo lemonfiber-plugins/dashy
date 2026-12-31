@@ -1,17 +1,21 @@
 # What this repository implements, one row per requirement (OPS-R74).
 #
-# `done` means the requirement is met in full by what is here, `partial` that this
-# repository holds its part and the rest lives elsewhere, `open` that nothing here
-# meets it yet. The release gate and the no-stubs gate read this file; a pull
-# request that changes whether a requirement is met changes its row.
+# `done` means this repository's share of the requirement is finished, `partial` that
+# its share is started and not finished, `open` that nothing here meets it yet. A
+# requirement is met only where a searched repository records it `done` and none
+# records it `partial` or `open` (ADR-0065). The release gate and the no-stubs gate
+# read this file; a pull request that changes whether a requirement is met changes its
+# row.
 #
 # Writing the adapter's key, running it as the operator, and running the substitute
 # proof end to end are the core's.
 
 requirement = [
-  { id = "F14-R15", state = "partial", evidence = ["Cargo.toml::lemonfiber-adapter-kit", "Dockerfile", ".github/workflows/release.yml::adapter-release.yml"] },
-  { id = "F14-R6", state = "partial", evidence = ["src/adapter.rs", "tests/conformance.rs::every_case_the_manifest_declares_passes_the_judge_the_core_reads_recordings_with"] },
-  { id = "F14-R13", state = "partial", evidence = ["src/adapter.rs", "tests/manifest.rs::the_adapter_names_the_image_of_the_dashy_it_fronts"] },
-  { id = "F14-R31", state = "partial", evidence = ["plugin.toml", "src/dashy.rs", "src/dashy/page.rs", "conformance/dashboard.show@1"] },
+  { id = "F14-R15", state = "done", evidence = ["Cargo.toml::lemonfiber-adapter-kit", "Dockerfile", ".github/workflows/plugin.yml"] },
+  { id = "F14-R6", state = "done", evidence = ["src/adapter.rs", "tests/conformance.rs::every_case_the_manifest_declares_passes_the_judge_the_core_reads_recordings_with"] },
+  { id = "F14-R13", state = "done", evidence = ["src/adapter.rs", "tests/manifest.rs::the_adapter_names_the_image_of_the_dashy_it_fronts"] },
+  { id = "F14-R31", state = "done", evidence = ["plugin.toml", "src/dashy.rs", "src/dashy/page.rs", "tests/conformance.rs::every_case_the_manifest_declares_passes_the_judge_the_core_reads_recordings_with"] },
   { id = "ARCH-R988", state = "done", evidence = ["tests/conformance.rs::every_case_the_manifest_declares_passes_the_judge_the_core_reads_recordings_with", "tests/conformance.rs::the_adapter_says_it_speaks_each_contract_exactly_as_the_manifest_names_it"] },
+  { id = "ARCH-R434", state = "done", evidence = ["src/dashy/page.rs", "src/dashy/page/tests.rs::a_panel_list_naming_no_hosts_lets_no_check_through"] },
+  { id = "ARCH-R993", state = "done", evidence = ["config/dashy/conf.yml", "src/dashy/page.rs", "src/dashy/page/tests.rs::only_a_picture_in_dashys_own_folder_is_drawn_and_nothing_another_host_is_asked_for"] },
 ]
