@@ -45,6 +45,12 @@ provides      = ["dashboard.show"]
 shares_config = "/dashy"
 posture       = "confined"
 
+[service.offers."dashboard.show@1"]
+operations = [
+  "apply",
+  "panels",
+]
+
 [[proof]]
 id      = "dashy.page"
 service = "dashy"
